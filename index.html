@@ -1,0 +1,474 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CrimeScene 3D – The Hidden Truth</title>
+  <meta name="description" content="Play CrimeScene 3D: The Hidden Truth – an interactive 3D noir detective investigation game with 5 environments, live suspect interrogations, and forensic UV scanning." />
+  <meta name="theme-color" content="#0c1322" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div class="vignette-overlay"></div>
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- ==================== MAIN MENU ==================== -->
+  <section id="main-menu" class="screen-overlay active">
+    <div class="menu-backdrop-gradient"></div>
+    <div class="menu-container">
+      <div class="menu-badge">INTERACTIVE 3D NOIR INVESTIGATION</div>
+      <h1 class="game-title">
+        CRIMESCENE <span>3D</span>
+        <small>THE HIDDEN TRUTH</small>
+      </h1>
+      <p class="menu-tagline">
+        Explore 5 distinct 3D crime scenes. Question live suspects. Scan UV footprints. Expose the culprit.
+      </p>
+
+      <nav class="menu-actions">
+        <button id="btn-start-investigation" class="btn-primary menu-btn">
+          <span class="btn-icon">▶</span> Start Investigation
+        </button>
+        <button id="btn-select-case" class="btn-secondary menu-btn">
+          <span class="btn-icon">📁</span> Select Case (5 Worlds)
+        </button>
+        <button id="btn-how-to-play" class="btn-secondary menu-btn">
+          <span class="btn-icon">❔</span> How to Play
+        </button>
+        <button id="btn-settings" class="btn-secondary menu-btn">
+          <span class="btn-icon">⚙</span> Settings
+        </button>
+        <button id="btn-exit" class="btn-danger-outline menu-btn">
+          <span class="btn-icon">⏻</span> Exit
+        </button>
+      </nav>
+
+      <div class="menu-footer-info">
+        <span>WASD Move</span> • <span>E Investigate / Question</span> • <span>V UV Scan</span> • <span>F Flashlight</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CASE SELECTION MODAL ==================== -->
+  <section id="case-select-modal" class="modal-overlay">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">CASE ARCHIVE</span>
+          <h2>Select Investigation Case</h2>
+        </div>
+        <button id="btn-close-cases" class="btn-icon-close" aria-label="Close">✕</button>
+      </div>
+      <div id="case-list-container" class="case-grid"></div>
+    </div>
+  </section>
+
+  <!-- ==================== HOW TO PLAY MODAL ==================== -->
+  <section id="how-to-play-modal" class="modal-overlay">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">FIELD MANUAL</span>
+          <h2>How to Play</h2>
+        </div>
+        <button id="btn-close-howto" class="btn-icon-close" aria-label="Close">✕</button>
+      </div>
+      <div class="howto-grid">
+        <div class="howto-panel">
+          <h3>Controls</h3>
+          <ul class="key-list">
+            <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move Detective</li>
+            <li><kbd>SHIFT</kbd> Hold to Run</li>
+            <li><kbd>MOUSE</kbd> Click 3D view & move (or drag) to rotate camera</li>
+            <li><kbd>E</kbd> Investigate Clue / Open Drawers / Question Suspects</li>
+            <li><kbd>V</kbd> Toggle Forensic UV Scan (Reveal Footprints)</li>
+            <li><kbd>F</kbd> Toggle Handheld Flashlight</li>
+            <li><kbd>I</kbd> Evidence Inventory & 3D Inspector</li>
+            <li><kbd>M</kbd> Suspect Dossiers & <kbd>B</kbd> Evidence Board</li>
+            <li><kbd>H</kbd> Hint • <kbd>ESC</kbd> Pause</li>
+          </ul>
+        </div>
+        <div class="howto-panel">
+          <h3>Investigation Workflow</h3>
+          <ol class="steps-list">
+            <li><strong>Explore & UV Scan:</strong> Press <em>V</em> to spot glowing UV footprints leading to concealed clues and suspects.</li>
+            <li><strong>Question 3D Suspects:</strong> Walk up to suspects standing in the scene and press <em>E</em> to interrogate them and confront them with evidence!</li>
+            <li><strong>Inspect 3D Evidence:</strong> Rotate & zoom 3D clues in the Forensic Locker.</li>
+            <li><strong>Connect Clues:</strong> Use the <em>Evidence Board</em> to link clues to suspects.</li>
+            <li><strong>Accuse the Culprit:</strong> Press <em>G</em> (or click Accuse Suspect) to submit your verdict.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SETTINGS MODAL ==================== -->
+  <section id="settings-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">SYSTEM PREFERENCES</span>
+          <h2>Settings</h2>
+        </div>
+        <button id="btn-close-settings" class="btn-icon-close" aria-label="Close">✕</button>
+      </div>
+      <div class="settings-body">
+        <div class="setting-row">
+          <label for="setting-sensitivity">Mouse Sensitivity <span id="val-sensitivity">1.0x</span></label>
+          <input id="setting-sensitivity" type="range" min="0.3" max="2.5" step="0.1" value="1.0" />
+        </div>
+        <div class="setting-row">
+          <label for="setting-master-vol">Master Volume <span id="val-master-vol">80%</span></label>
+          <input id="setting-master-vol" type="range" min="0" max="100" step="5" value="80" />
+        </div>
+        <div class="setting-row">
+          <label for="setting-sfx-vol">SFX Volume <span id="val-sfx-vol">85%</span></label>
+          <input id="setting-sfx-vol" type="range" min="0" max="100" step="5" value="85" />
+        </div>
+        <div class="setting-row">
+          <label for="setting-music-vol">Ambient Music <span id="val-music-vol">60%</span></label>
+          <input id="setting-music-vol" type="range" min="0" max="100" step="5" value="60" />
+        </div>
+        <div class="setting-row setting-inline">
+          <label for="setting-touch">Mobile Touch Controls</label>
+          <select id="setting-touch">
+            <option value="auto">Auto (Mobile Only)</option>
+            <option value="off">Off (Hidden Everywhere)</option>
+            <option value="on">Always Show</option>
+          </select>
+        </div>
+        <div class="setting-row setting-inline">
+          <label for="setting-quality">Graphics Preset (8GB RAM Optimization)</label>
+          <select id="setting-quality">
+            <option value="high">High (Crisp Soft Shadows)</option>
+            <option value="optimized">Optimized (Fast Performance)</option>
+          </select>
+        </div>
+        <div class="setting-row setting-inline">
+          <label for="setting-mute">Mute All Audio</label>
+          <input id="setting-mute" type="checkbox" />
+        </div>
+        <div class="settings-footer">
+          <button id="btn-reset-save" class="btn-danger-outline">Reset Saved Progress</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== EXIT MODAL ==================== -->
+  <section id="exit-modal" class="modal-overlay">
+    <div class="modal-card modal-compact">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">SESSION</span>
+          <h2>Close Investigation</h2>
+        </div>
+        <button id="btn-close-exit" class="btn-icon-close" aria-label="Close">✕</button>
+      </div>
+      <p class="modal-text">
+        Your progress and case records are automatically saved in local browser storage. You may safely close this browser tab or return to the main menu.
+      </p>
+      <div class="modal-actions-end">
+        <button id="btn-exit-confirm" class="btn-primary">Return to Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MISSION BRIEFING MODAL ==================== -->
+  <section id="briefing-modal" class="modal-overlay">
+    <div class="modal-card modal-wide">
+      <div class="briefing-top">
+        <span id="briefing-case-badge" class="case-pill">CASE 01</span>
+        <h2 id="briefing-title">THE MYSTERY OF THE LOCKED OFFICE</h2>
+        <p id="briefing-desc" class="briefing-story"></p>
+      </div>
+      <div class="briefing-objectives-box">
+        <h3>Mission Objectives</h3>
+        <ol id="briefing-objectives" class="objectives-brief-list"></ol>
+      </div>
+      <div class="modal-actions-between">
+        <button id="btn-back-menu-briefing" class="btn-secondary">Back to Menu</button>
+        <button id="btn-begin-case" class="btn-primary">Enter Crime Scene ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== IN-GAME HUD ==================== -->
+  <div id="hud" class="hud-layer">
+    <div class="hud-card hud-top-left">
+      <div class="hud-case-row">
+        <span id="hud-case-name">CASE 01: LOCKED OFFICE</span>
+        <span id="hud-timer">00:00</span>
+      </div>
+      <div class="hud-metrics-row">
+        <span>Evidence: <strong id="hud-evidence-count">0 / 7</strong></span>
+        <span>Score: <strong id="hud-score">0</strong></span>
+      </div>
+      <div class="progress-track">
+        <div id="hud-progress-fill" class="progress-fill" style="width: 0%;"></div>
+      </div>
+      <div class="progress-caption">
+        <span>Investigation Progress</span>
+        <span id="hud-progress-pct">0%</span>
+      </div>
+    </div>
+
+    <div id="pointer-lock-banner" class="pointer-banner">
+      Click scene to look (or drag) • <kbd>V</kbd> UV Scan • <kbd>E</kbd> Investigate / Talk
+    </div>
+
+    <div class="hud-top-right">
+      <div class="hud-quick-bar">
+        <span id="hud-uv-badge" class="status-pill">🟣 UV: OFF</span>
+        <span id="hud-flashlight-badge" class="status-pill active">🔦 Torch: ON</span>
+        <button id="btn-hud-hint" class="hud-icon-btn" title="Hint (H)">💡 Hint</button>
+        <button id="btn-hud-mute" class="hud-icon-btn" title="Toggle Audio">🔊</button>
+        <button id="btn-hud-pause" class="hud-icon-btn" title="Pause (ESC)">⏸ Pause</button>
+      </div>
+      <div class="hud-card hud-objectives-card">
+        <div class="obj-header">
+          <span>MISSION OBJECTIVES</span>
+          <button id="btn-toggle-objectives" class="tiny-toggle">Hide</button>
+        </div>
+        <ul id="hud-objectives-list" class="hud-obj-list"></ul>
+      </div>
+    </div>
+
+    <div id="interaction-prompt" class="interaction-prompt">
+      <kbd id="prompt-key">E</kbd>
+      <span id="prompt-text">Investigate Object</span>
+    </div>
+
+    <div class="hud-bottom-dock">
+      <button id="btn-hud-inventory" class="dock-btn"><span class="dock-key">I</span> Evidence</button>
+      <button id="btn-hud-suspects" class="dock-btn"><span class="dock-key">M</span> Suspects</button>
+      <button id="btn-hud-board" class="dock-btn"><span class="dock-key">B</span> Board</button>
+      <button id="btn-hud-uv" class="dock-btn"><span class="dock-key">V</span> UV Scan</button>
+      <button id="btn-hud-flashlight" class="dock-btn"><span class="dock-key">F</span> Torch</button>
+      <button id="btn-hud-accuse" class="dock-btn dock-btn-accent"><span class="dock-key">G</span> Accuse</button>
+    </div>
+
+    <!-- MOBILE-ONLY TOUCH CONTROLS (Hidden on Laptop/Desktop automatically) -->
+    <div id="mobile-controls" class="mobile-controls">
+      <div id="joy-base" class="joy-base">
+        <div id="joy-knob" class="joy-knob"></div>
+      </div>
+      <div class="mobile-right-pad">
+        <button id="m-btn-hide-touch" class="m-pill-btn" title="Hide Touch Controls">✕ Hide Pad</button>
+        <div class="mobile-action-row">
+          <button id="m-btn-run" class="m-action-btn">🏃 Run</button>
+          <button id="m-btn-uv" class="m-action-btn">🟣 UV</button>
+          <button id="m-btn-torch" class="m-action-btn">🔦</button>
+        </div>
+        <button id="m-btn-interact" class="m-interact-btn">E • Investigate / Talk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LIVE 3D SUSPECT INTERROGATION MODAL ==================== -->
+  <section id="interrogation-modal" class="modal-overlay">
+    <div class="modal-card modal-wide interrogation-card">
+      <div class="modal-header">
+        <div class="int-header-left">
+          <div id="int-avatar" class="suspect-avatar">MT</div>
+          <div>
+            <span class="modal-kicker">LIVE INTERROGATION</span>
+            <h2 id="int-name">Suspect Name</h2>
+            <div id="int-role" class="suspect-role">Role</div>
+          </div>
+        </div>
+        <div class="int-header-right">
+          <span id="int-mood" class="status-pill">Composure: Calm</span>
+          <button id="btn-close-interrogation" class="btn-icon-close" aria-label="Close">✕</button>
+        </div>
+      </div>
+
+      <div id="int-dialogue" class="int-dialogue-box">
+        "Detective, I don't have much time. What do you want to ask me?"
+      </div>
+
+      <div class="int-questions">
+        <button id="int-btn-alibi" class="btn-secondary">1. Ask About Alibi & Whereabouts</button>
+        <button id="int-btn-motive" class="btn-secondary">2. Question Motive & Connection</button>
+      </div>
+
+      <div class="int-confront-section">
+        <h4>3. Confront With Collected Evidence (Catch Them Lying!)</h4>
+        <div id="int-confront-list" class="int-confront-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== EVIDENCE DISCOVERY POPUP ==================== -->
+  <section id="discovery-modal" class="modal-overlay">
+    <div class="modal-card discovery-card">
+      <div class="discovery-glow-bar"></div>
+      <div class="discovery-badge">EVIDENCE DISCOVERED</div>
+      <div class="discovery-meta">
+        <span id="discovery-ev-num">EV-01</span>
+        <span id="discovery-ev-loc">Location</span>
+      </div>
+      <h2 id="discovery-ev-name">Evidence Name</h2>
+      <p id="discovery-ev-desc" class="discovery-desc"></p>
+      <div id="discovery-ev-detail" class="discovery-detail-box"></div>
+      <div class="modal-actions-end">
+        <button id="btn-collect-evidence" class="btn-primary">Collect & Log Evidence (+150 PTS)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== EVIDENCE INVENTORY & 3D INSPECTOR ==================== -->
+  <section id="inventory-modal" class="modal-overlay">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">FORENSIC LOCKER</span>
+          <h2>Evidence Inventory & 3D Inspector</h2>
+        </div>
+        <button id="btn-close-inventory" class="btn-icon-close" aria-label="Close">✕</button>
+      </div>
+      <div class="inventory-layout">
+        <div id="inventory-grid" class="inventory-grid"></div>
+        <div class="inspector-panel">
+          <div id="inspector-empty" class="inspector-empty">
+            Select a collected evidence card to inspect its 3D model, rotate, zoom, and analyze forensic notes.
+          </div>
+          <div id="inspector-active" class="inspector-active hidden">
+            <div class="inspector-viewport-wrap">
+              <canvas id="inspector-canvas" width="380" height="240"></canvas>
+              <div class="inspector-controls-overlay">
+                <button id="inspector-zoom-in" title="Zoom In">+</button>
+                <button id="inspector-zoom-out" title="Zoom Out">−</button>
+                <button id="inspector-reset" title="Reset View">⟲</button>
+              </div>
+              <div class="inspector-drag-hint">Drag to Rotate 3D Evidence</div>
+            </div>
+            <h3 id="inspector-title">Item Title</h3>
+            <div id="inspector-meta" class="inspector-meta"></div>
+            <p id="inspector-desc" class="inspector-desc"></p>
+            <button id="btn-mark-analyzed" class="btn-primary full-width">Mark Forensically Analyzed (+50 PTS)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SUSPECT PROFILES MODAL ==================== -->
+  <section id="suspects-modal" class="modal-overlay">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">PERSONNEL DOSSIERS</span>
+          <h2>Suspect Investigation</h2>
+        </div>
+        <button id="btn-close-suspects" class="btn-icon-close" aria-label="Close">✕</button>
+      </div>
+      <div id="suspects-grid" class="suspects-grid"></div>
+    </div>
+  </section>
+
+  <!-- ==================== DETECTIVE EVIDENCE BOARD ==================== -->
+  <section id="board-modal" class="modal-overlay">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">LOGICAL DEDUCTION WALL</span>
+          <h2>Interactive Detective Evidence Board</h2>
+        </div>
+        <div class="board-header-tools">
+          <span id="board-connections-count" class="status-pill">Deductions: 0</span>
+          <button id="btn-clear-board" class="btn-secondary btn-sm">Clear Threads</button>
+          <button id="btn-close-board" class="btn-icon-close" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div id="board-status-text" class="board-instructions">
+        Click any <strong>Evidence Card</strong> and then click a <strong>Suspect Card</strong> (or related clue) to string a logical connection. Click an existing line to remove it.
+      </div>
+      <div id="board-canvas-area" class="board-surface">
+        <svg id="board-svg-lines" class="board-svg"></svg>
+        <div id="board-nodes-layer" class="board-nodes"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== FINAL SUSPECT IDENTIFICATION ==================== -->
+  <section id="accuse-modal" class="modal-overlay">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">FINAL VERDICT</span>
+          <h2>Identify Responsible Suspect</h2>
+        </div>
+        <button id="btn-cancel-accuse" class="btn-icon-close" aria-label="Close">✕</button>
+      </div>
+      <p id="accuse-warning" class="accuse-warning"></p>
+      <div id="accuse-suspects-grid" class="accuse-grid"></div>
+      <div class="modal-actions-end">
+        <button id="btn-confirm-accuse" class="btn-primary" disabled>Submit Final Accusation</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CASE COMPLETION REPORT ==================== -->
+  <section id="completion-modal" class="modal-overlay">
+    <div class="modal-card modal-wide completion-card">
+      <div class="completion-top">
+        <div id="completion-grade" class="grade-badge">S</div>
+        <div>
+          <span id="completion-status-badge" class="case-pill">CASE CLOSED</span>
+          <h2 id="completion-title">The Truth Uncovered</h2>
+          <p id="completion-subtitle"></p>
+        </div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box"><span>Total Score</span><strong id="stat-score">0</strong></div>
+        <div class="stat-box"><span>Clues Found</span><strong id="stat-clues">0/7</strong></div>
+        <div class="stat-box"><span>Time Taken</span><strong id="stat-time">00:00</strong></div>
+        <div class="stat-box"><span>Deductions</span><strong id="stat-deductions">0</strong></div>
+      </div>
+      <div id="completion-explanation" class="explanation-box"></div>
+      <div class="modal-actions-between">
+        <button id="btn-completion-menu" class="btn-secondary">Main Menu</button>
+        <div class="btn-group">
+          <button id="btn-replay-case" class="btn-secondary">Replay Case</button>
+          <button id="btn-next-case" class="btn-primary">Next Case ▶</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PAUSE MODAL ==================== -->
+  <section id="pause-modal" class="modal-overlay">
+    <div class="modal-card modal-compact">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">GAME PAUSED</span>
+          <h2>Investigation Paused</h2>
+        </div>
+      </div>
+      <div class="pause-actions">
+        <button id="btn-resume" class="btn-primary">Resume Investigation</button>
+        <button id="btn-restart-case" class="btn-secondary">Restart Current Case</button>
+        <button id="btn-pause-howto" class="btn-secondary">Controls & How to Play</button>
+        <button id="btn-pause-settings" class="btn-secondary">Settings</button>
+        <button id="btn-quit-menu" class="btn-danger-outline">Quit to Main Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <script defer src="script.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
